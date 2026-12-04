@@ -217,7 +217,7 @@ let bloomRatio = 3;
 let splitCount = 2;
 
 function pad3(n) { return String(n).padStart(3, " "); }
-function escapeHtml(s) { return s.replace('&',"&amp;").replace('<',"&lt;").replace('>',"&gt;"); }
+function escapeHtml(s) { return String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;"); }
 
 function setBrewed(on) { brewBtn.classList.toggle("brewed", on); }
 
@@ -353,7 +353,7 @@ function calc() {
   const total     = Number(finalEl.value);
   const brewRatio = Number(ratioSel.value);
 
-  if (!total) { resultEl.textContent = "湯量を入力してください。"; return; }
+  if (!(total > 0)) { resultEl.textContent = "湯量を入力してください。"; return; }
 
   const beans  = Math.floor(total / brewRatio);
   const first  = Math.round(beans * bloomRatio);
@@ -368,11 +368,11 @@ function calc() {
   if (name) lines.push(`<strong>${escapeHtml(name)}</strong>`);
   lines.push(`<strong>豆量：${beans} g , 湯量：${total} g</strong>`);
   lines.push(`<strong>Brew Ratio >> 1:${brewRatio}</strong>`);
-  if (grind) lines.push(`<strong>挽目：${grind}`);
-  if (name || grind) lines.push("");
+  if (grind) lines.push(`<strong>挽目：${escapeHtml(grind)}</strong>`);
+  lines.push("");
 
   lines.push(`<strong>── 前半40%──</strong>`);
-  lines.push(`<strong> 1投：${pad3(first)} g</strong>`);
+  lines.push(`<strong> 1投：${pad3(first)} g （累計 ${pad3(first)} g）</strong>`);
   lines.push(`<strong> 2投：${pad3(second)} g （累計 ${pad3(front)} g）</strong>`);
   lines.push("");
 
@@ -381,7 +381,7 @@ function calc() {
   for (let i = 1; i <= splitCount; i++) {
     const pour = i === splitCount ? total - currentTotal : Math.round(back / splitCount);
     currentTotal += pour;
-    lines.push(`<strong> ${i}投：${pad3(pour)} g （累計 ${pad3(currentTotal)} g）</strong>`);
+    lines.push(`<strong> ${i + 2}投：${pad3(pour)} g （累計 ${pad3(currentTotal)} g）</strong>`);
   }
   lines.push("");
   lines.push("4:6 Method by Tetsu Kasuya");

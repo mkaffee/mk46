@@ -129,12 +129,14 @@ input:focus, select:focus { outline: none; border-color: #8B4513; }
   </div>
 </div>
 
+<!-- 蒸らし時間（選択項目は無効化）
 <label style="margin-top:4px;">蒸らし時間</label>
 <div class="btn-row" id="bloomRow">
   <button onclick="setBloom(30, this)" class="active">30秒</button>
   <button onclick="setBloom(45, this)">45秒</button>
   <button onclick="setBloom(60, this)">60秒</button>
 </div>
+-->
 
 <button id="brewBtn" onclick="calc()">Brew</button>
 
@@ -152,7 +154,7 @@ const bloomRow = document.getElementById("bloomRow");
 let bloomTime = 30;
 
 function pad3(n) { return String(n).padStart(3, " "); }
-function escapeHtml(s) { return s.replace('&',"&amp;").replace('<',"&lt;").replace('>',"&gt;"); }
+function escapeHtml(s) { return String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;"); }
 function setBrewed(on) { brewBtn.classList.toggle("brewed", on); }
 
 function buildBeanSelect(selectedName) {
@@ -201,7 +203,7 @@ function onBeanSelect() {
     const val = Number(data.final);
     finalEl.removeAttribute("readonly");
     finalEl.value = data.final || "";
-    finalEl.setAttribute("readonly", true);
+    if (val === 500 || val === 250) finalEl.setAttribute("readonly", true);
     ratioSel.value = data.brewRatio || 16;
     grindEl.value  = data.grind || "";
     applyWater(val === 500 ? 500 : val === 250 ? 250 : 0);
@@ -245,14 +247,14 @@ function applyWater(v) {
 
 function setBloom(v, btn) {
   bloomTime = v;
-  bloomRow.querySelectorAll("button").forEach(b => b.classList.remove("active"));
+  bloomRow?.querySelectorAll("button").forEach(b => b.classList.remove("active"));
   btn.classList.add("active");
   setBrewed(false);
 }
 
 function applyBloom(v) {
   bloomTime = v;
-  bloomRow.querySelectorAll("button").forEach(b => {
+  bloomRow?.querySelectorAll("button").forEach(b => {
     b.classList.toggle("active", parseInt(b.textContent) === v);
   });
 }
@@ -273,7 +275,7 @@ window.addEventListener("DOMContentLoaded", () => {
 function calc() {
   const total     = Number(finalEl.value);
   const brewRatio = Number(ratioSel.value);
-  if (!total) { resultEl.textContent = "湯量を入力してください。"; return; }
+  if (!(total > 0)) { resultEl.textContent = "湯量を入力してください。"; return; }
 
   const beans = Math.floor(total / brewRatio);
   const unit  = Math.round(total / 5);
@@ -295,7 +297,7 @@ function calc() {
   if (name) lines.push(`<strong>${escapeHtml(name)}</strong>`);
   lines.push(`<strong>豆量：${beans} g　湯量：${total} g</strong>`);
   lines.push(`<strong>Brew Ratio >> 1:${brewRatio}</strong>`);
-  if (grind) lines.push(`<strong>挽目：${grind}`);
+  if (grind) lines.push(`<strong>挽目：${escapeHtml(grind)}</strong>`);
   lines.push("");
 
   lines.push(`<strong>── 注湯 ──</strong>`);
@@ -305,7 +307,7 @@ function calc() {
     lines.push(`<strong> ${i+1}投：${pad3(g)} g （累計 ${pad3(cum)} g）</strong>`);
     if (i === 0) {
       lines.push(`<strong> → ${instructions[0]}</strong>`);
-      lines.push(`<strong> → 蒸らし ${bloomTime}秒</strong>`);
+      // lines.push(`<strong> → 蒸らし ${bloomTime}秒</strong>`);
     } else if (instructions[i]) {
       lines.push(`<strong> → ${instructions[i]}</strong>`);
     }

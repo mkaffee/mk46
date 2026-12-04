@@ -238,7 +238,7 @@ function renderList() {
       info.appendChild(memoEl);
     }
 
-    /* ▷ボタン（編集：入力欄にセット） */
+    /* ✏️ボタン（編集：入力欄にセット） */
     const toggleBtn = document.createElement("button");
     toggleBtn.className = "toggle-btn";
     toggleBtn.textContent = "✏️";
@@ -288,7 +288,7 @@ function loadBean(name) {
   const data = getBeanData(name);
   beanNameEl.value = name;
   beanMemoEl.value = data.memo || "";
-  editingName = name;
+  setEditing(name);
   beanNameEl.scrollIntoView({ behavior: "smooth", block: "center" });
 }
 
@@ -334,9 +334,15 @@ function saveBean() {
     hidden: false
   };
 
+  if (editingName && name !== editingName && localStorage.getItem("master_bean_" + name)) {
+    alert(`「${name}」は既に登録されています`);
+    return;
+  }
+
   if (editingName) {
     // 編集モード：元エントリの位置を維持
     const order = getMasterBeans();
+    if (name !== editingName) migrateBeanName(editingName, name);
     const idx   = order.indexOf(editingName);
     const oldData = getBeanData(editingName);
     data.hidden = oldData.hidden || false;
@@ -352,7 +358,7 @@ function saveBean() {
       order.push(name);
     }
     saveOrder(order);
-    editingName = null;
+    setEditing(null);
   } else {
     // 新規モード
     const existing = getBeanData(name);
@@ -371,7 +377,40 @@ function saveBean() {
   renderList();
 }
 
+/* 豆名変更時に各レシピページの保存設定も引き継ぐ */
+const METHOD_PREFIXES = ["46", "hoff", "ono5", "hata", "izaki"];
+function migrateBeanName(oldName, newName) {
+  METHOD_PREFIXES.forEach(p => {
+    const key = p + "_bean_";
+    const raw = localStorage.getItem(key + oldName);
+    if (raw !== null) {
+      localStorage.setItem(key + newName, raw);
+      localStorage.removeItem(key + oldName);
+    }
+    if (localStorage.getItem(p + "_lastBean") === oldName) {
+      localStorage.setItem(p + "_lastBean", newName);
+    }
+  });
+  Object.keys(localStorage)
+    .filter(k => k.startsWith("custom_recipe_"))
+    .forEach(k => {
+      try {
+        const data = JSON.parse(localStorage.getItem(k));
+        if (data && data.bean === oldName) {
+          data.bean = newName;
+          localStorage.setItem(k, JSON.stringify(data));
+        }
+      } catch (e) { /* 壊れたデータは無視 */ }
+    });
+}
+
+function setEditing(name) {
+  editingName = name;
+  document.getElementById("saveBtn").textContent = name ? "更新" : "保存";
+}
+
 function deleteBean(name) {
+  if (!confirm(`「${name}」を削除しますか？`)) return;
   localStorage.removeItem("master_bean_" + name);
   const order = getOrder().filter(n => n !== name);
   saveOrder(order);
@@ -384,7 +423,7 @@ window.addEventListener("DOMContentLoaded", () => {
     if (e.key === "Enter") { e.preventDefault(); e.target.blur(); }
   });
   beanNameEl.addEventListener("input", () => {
-    if (!beanNameEl.value.trim()) editingName = null;
+    if (!beanNameEl.value.trim()) setEditing(null);
   });
   renderList();
 });

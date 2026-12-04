@@ -303,6 +303,7 @@ input:focus, select:focus { outline: none; border-color: #8B4513; }
       <option value="12" selected>1:12</option>
       <option value="13">1:13</option>
       <option value="15">1:15</option>
+      <option value="16">1:16</option>
       <option value="17">1:17</option>
     </select>
   </div>
@@ -341,7 +342,7 @@ input:focus, select:focus { outline: none; border-color: #8B4513; }
   </div>
 </div>
 
-<!-- 蒸らし設定 -->
+<!-- 蒸らし設定（選択項目は無効化）
 <div class="section">
   <div class="section-label">蒸らし（1投目後の待機時間）</div>
   <div class="btn-row" id="bloomRow">
@@ -351,6 +352,7 @@ input:focus, select:focus { outline: none; border-color: #8B4513; }
     <button onclick="setBloom('60',   this)">60秒</button>
   </div>
 </div>
+-->
 
 <!-- 撹拌設定 -->
 <div class="section">
@@ -397,7 +399,7 @@ let agitate           = [];
 let currentRecipeName = "";
 
 function pad3(n) { return String(n).padStart(3, " "); }
-function escapeHtml(s) { return s.replace('&',"&amp;").replace('<',"&lt;").replace('>',"&gt;"); }
+function escapeHtml(s) { return String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;"); }
 function setBrewed(on) { brewBtn.classList.toggle("brewed", on); }
 
 /* 保存済みレシピドロップダウン */
@@ -412,9 +414,6 @@ function buildRecipeSelect(selectedName) {
   recipeSel.appendChild(blank);
 
   names.forEach(name => {
-    const beanRaw = localStorage.getItem("master_bean_" + name);
-    const beanData = beanRaw ? JSON.parse(beanRaw) : {};
-    if (beanData.hidden) return;
     const opt = document.createElement("option");
     opt.value = name;
     opt.textContent = name;
@@ -425,13 +424,20 @@ function buildRecipeSelect(selectedName) {
 
 function onRecipeSelect() {
   const name = recipeSel.value;
-  if (!name) return;
+  if (!name) {
+    currentRecipeName = "";
+    resultEl.innerHTML = "";
+    saveArea.style.display = "none";
+    setBrewed(false);
+    return;
+  }
   loadRecipe(name);
 }
 
 function deleteCurrentRecipe() {
   const name = recipeSel.value;
   if (!name) return;
+  if (!confirm(`レシピ「${name}」を削除しますか？`)) return;
   localStorage.removeItem("custom_recipe_" + name);
   currentRecipeName = "";
   buildRecipeSelect("");
@@ -456,6 +462,9 @@ function buildBeanSelect() {
   blank.textContent = "-- 豆を選択 --";
   beanSel.appendChild(blank);
   names.forEach(name => {
+    const beanRaw = localStorage.getItem("master_bean_" + name);
+    const beanData = beanRaw ? JSON.parse(beanRaw) : {};
+    if (beanData.hidden) return;
     const opt = document.createElement("option");
     opt.value = name;
     opt.textContent = name;
@@ -481,14 +490,14 @@ function applyWater(v) {
 /* 蒸らし */
 function setBloom(v, btn) {
   bloomTime = v;
-  bloomRow.querySelectorAll("button").forEach(b => b.classList.remove("selected"));
+  bloomRow?.querySelectorAll("button").forEach(b => b.classList.remove("selected"));
   btn.classList.add("selected");
   setBrewed(false);
 }
 
 function applyBloom(v) {
   bloomTime = v;
-  bloomRow.querySelectorAll("button").forEach(b => {
+  bloomRow?.querySelectorAll("button").forEach(b => {
     const bv = b.textContent === "なし" ? "none" : b.textContent.replace("秒","");
     b.classList.toggle("selected", bv === v);
   });
@@ -529,7 +538,7 @@ function buildPourInputs() {
         e.preventDefault();
         inp.blur();
         if (Number(inp.dataset.pour) === Number(pourCount.value)) {
-          document.getElementById("bloomRow").scrollIntoView({ behavior: "smooth", block: "start" });
+          agitateArea.scrollIntoView({ behavior: "smooth", block: "start" });
         }
       }
     });
@@ -567,8 +576,8 @@ function updateGDisp() {
 
 function updateTotalPct() {
   const inputs = pourInputs.querySelectorAll("input");
-  const sum    = Array.from(inputs).reduce((a, b) => a + (Number(b.value) || 0), 0);
-  const remain = 100 - sum;
+  const sum    = Math.round(Array.from(inputs).reduce((a, b) => a + (Number(b.value) || 0), 0) * 100) / 100;
+  const remain = Math.round((100 - sum) * 100) / 100;
   if (sum === 100) {
     totalPct.textContent = `合計：${sum}%`;
   } else {
@@ -624,7 +633,12 @@ document.getElementById("recipeNameInput").addEventListener("keydown", (e) => {
   if (e.key === "Enter") { e.preventDefault(); e.target.blur(); }
 });
 
-finalEl.addEventListener("input", () => { setBrewed(false); updateGDisp(); });
+finalEl.addEventListener("input", () => {
+  setBrewed(false);
+  updateGDisp();
+  const total = Number(finalEl.value);
+  applyWater(total === 500 ? 500 : total === 250 ? 250 : 0);
+});
 
 /* 計算 */
 function calc() {
@@ -632,7 +646,7 @@ function calc() {
   const brewRatio = Number(ratioSel.value);
   const n         = Number(pourCount.value);
 
-  if (!total) { resultEl.textContent = "湯量を入力してください。"; return; }
+  if (!(total > 0)) { resultEl.textContent = "湯量を入力してください。"; return; }
 
   const beans = Math.floor(total / brewRatio);
 
@@ -644,7 +658,7 @@ function calc() {
   } else {
     const inputs = pourInputs.querySelectorAll("input");
     const sum = Array.from(inputs).reduce((a,b) => a + (Number(b.value)||0), 0);
-    if (sum !== 100) { resultEl.textContent = "カスタム配分の合計を100%にしてください。"; return; }
+    if (Math.abs(sum - 100) > 0.01) { resultEl.textContent = "カスタム配分の合計を100%にしてください。"; return; }
     let cumG = 0;
     Array.from(inputs).forEach((inp, i) => {
       const pct = Number(inp.value) || 0;
@@ -661,7 +675,7 @@ function calc() {
   if (name) lines.push(`<strong>${escapeHtml(name)}</strong>`);
   lines.push(`<strong>豆量：${beans} g　湯量：${total} g</strong>`);
   lines.push(`<strong>Brew Ratio >> 1:${brewRatio}</strong>`);
-  if (grind) lines.push(`<strong>挽目：${grind}`);
+  if (grind) lines.push(`<strong>挽目：${escapeHtml(grind)}</strong>`);
   lines.push("");
 
   lines.push(`<strong>── 注湯 ──</strong>`);
@@ -671,9 +685,9 @@ function calc() {
     pours.forEach((g, i) => {
       cum += g;
       lines.push(`<strong> ${i+1}投：${pad3(g)} g （累計 ${pad3(cum)} g）</strong>`);
-      if (i === 0 && bloomTime !== "none") {
-        lines.push(`<strong> → 蒸らし ${bloomTime}秒</strong>`);
-      }
+      // if (i === 0 && bloomTime !== "none") {
+      //   lines.push(`<strong> → 蒸らし ${bloomTime}秒</strong>`);
+      // }
       const memo = memoInputs[i]?.value.trim() || "";
       if (agitate[i]) lines.push(`<strong> → スピン撹拌${memo ? "　" + memo : ""}</strong>`);
       else if (memo) lines.push(`<strong> → ${memo}</strong>`);
@@ -715,6 +729,7 @@ function updateRecipe() {
 function saveRecipe() {
   const name = document.getElementById("recipeNameInput").value.trim();
   if (!name) { alert("レシピ名を入力してください"); return; }
+  if (localStorage.getItem("custom_recipe_" + name) && !confirm(`レシピ「${name}」は既に存在します。上書きしますか？`)) return;
 
   const data = {
     bean:        beanSel.value,
@@ -744,9 +759,15 @@ function loadRecipe(name) {
   if (!raw) return;
   const data = JSON.parse(raw);
 
+  if (data.bean && !Array.from(beanSel.options).some(o => o.value === data.bean)) {
+    const opt = document.createElement("option");
+    opt.value = data.bean;
+    opt.textContent = data.bean;
+    beanSel.appendChild(opt);
+  }
   beanSel.value   = data.bean || "";
   finalEl.value   = data.final || "";
-  ratioSel.value  = data.brewRatio || 15;
+  ratioSel.value  = data.brewRatio || 12;
   grindEl.value   = data.grind || "";
   pourCount.value = data.pourCount || 5;
 

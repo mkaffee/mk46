@@ -142,7 +142,7 @@ const resultEl       = document.getElementById("result");
 const brewBtn        = document.getElementById("brewBtn");
 
 function pad3(n) { return String(n).padStart(3, " "); }
-function escapeHtml(s) { return s.replace('&',"&amp;").replace('<',"&lt;").replace('>',"&gt;"); }
+function escapeHtml(s) { return String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;"); }
 function setBrewed(on) { brewBtn.classList.toggle("brewed", on); }
 
 function buildBeanSelect(selectedName) {
@@ -190,7 +190,7 @@ function onBeanSelect() {
     const val = Number(data.final);
     finalEl.removeAttribute("readonly");
     finalEl.value = data.final || "";
-    finalEl.setAttribute("readonly", true);
+    if (val === 500 || val === 250) finalEl.setAttribute("readonly", true);
     ratioSel.value = data.brewRatio || 16;
     grindEl.value  = data.grind || "";
     applyWater(val === 500 ? 500 : val === 250 ? 250 : 0);
@@ -246,7 +246,7 @@ window.addEventListener("DOMContentLoaded", () => {
 function calc() {
   const total     = Number(finalEl.value);
   const brewRatio = Number(ratioSel.value);
-  if (!total) { resultEl.textContent = "湯量を入力してください。"; return; }
+  if (!(total > 0)) { resultEl.textContent = "湯量を入力してください。"; return; }
 
   const beans = Math.floor(total / brewRatio);
   const pour1 = Math.round(total * 0.2);
@@ -260,7 +260,7 @@ function calc() {
   if (name) lines.push(`<strong>${escapeHtml(name)}</strong>`);
   lines.push(`<strong>豆量：${beans} g , 湯量：${total} g</strong>`);
   lines.push(`<strong>Brew Ratio >> 1:${brewRatio}</strong>`);
-  if (grind) lines.push(`挽目：${grind}`);
+  if (grind) lines.push(`<strong>挽目：${escapeHtml(grind)}</strong>`);
   lines.push("");
 
   lines.push(`<strong>── 1投目 ──</strong>`);
